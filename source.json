@@ -1,0 +1,27 @@
+{
+  "name": "TVBox Builds",
+  "identifier": "xyz.appinstall.nov.carbon.lam.source",
+  "apps": [
+    {
+      "name": "TVBox",
+      "bundleIdentifier": "xyz.appinstall.nov.carbon.lam",
+      "developerName": "Dreamccy",
+      "subtitle": "自建构建",
+      "localizedDescription": "GitHub Actions 构建的未签名版，供 LiveContainer 安装。",
+      "tintColor": "#4A90D9",
+      "version": "1.0.3",
+      "versionDate": "2026-12-05",
+      "versionDescription": "build 4",
+      "downloadURL": "https://github.com/Dreamccy/tvbox-Swift/releases/download/build-4/TVBox-unsigned.ipa",
+      "size": 50685329,
+      "versions": [
+        {
+          "version": "1.0.3",
+          "date": "2026-12-05",
+          "downloadURL": "https://github.com/Dreamccy/tvbox-Swift/releases/download/build-4/TVBox-unsigned.ipa",
+          "size": 50685329
+        }
+      ]
+    }
+  ]
+}
