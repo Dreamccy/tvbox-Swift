@@ -28,7 +28,8 @@ jobs:
             -target tvbox \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build/DerivedData \
+            SYMROOT="$PWD/build/Products" \
+            OBJROOT="$PWD/build/Intermediates" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -40,13 +41,14 @@ jobs:
       - name: 打包成 ipa
         run: |
           set -eo pipefail
-          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -name "TVBox.app" | head -1)
+          APP=$(find build/Products -maxdepth 3 -name "TVBox.app" -type d | head -1)
           echo "app 产物: $APP"
-          [ -d "$APP" ] || { echo "未找到 TVBox.app"; exit 1; }
+          [ -d "$APP" ] || { echo "未找到 TVBox.app"; find build -maxdepth 4 -name "*.app"; exit 1; }
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
           ( cd build && zip -qry TVBox-unsigned.ipa Payload )
           ls -lh build/TVBox-unsigned.ipa
+          unzip -l build/TVBox-unsigned.ipa | head -10
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
