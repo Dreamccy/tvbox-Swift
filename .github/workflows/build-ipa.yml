@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       bundle_id:
-        description: "可选：覆盖 Bundle Identifier，留空则用工程默认"
+        description: "可选：覆盖 Bundle Identifier，留空用默认"
         required: false
         default: ""
 
@@ -19,10 +19,10 @@ jobs:
         env:
           BUNDLE_ID: ${{ inputs.bundle_id }}
         run: |
-          set -euo pipefail
-          EXTRA_ARGS=()
+          set -eo pipefail
+          EXTRA_ARG=""
           if [ -n "${BUNDLE_ID}" ]; then
-            EXTRA_ARGS+=("PRODUCT_BUNDLE_IDENTIFIER=${BUNDLE_ID}")
+            EXTRA_ARG="PRODUCT_BUNDLE_IDENTIFIER=${BUNDLE_ID}"
           fi
           xcodebuild -project tvbox.xcodeproj \
             -target tvbox \
@@ -34,13 +34,15 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             SWIFT_VERSION=5.0 \
-            "${EXTRA_ARGS[@]}" \
+            $EXTRA_ARG \
             build
 
       - name: 打包成 ipa
         run: |
-          set -euo pipefail
-          APP="build/DerivedData/Build/Products/Release-iphoneos/TVBox.app"
+          set -eo pipefail
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -name "TVBox.app" | head -1)
+          echo "app 产物: $APP"
+          [ -d "$APP" ] || { echo "未找到 TVBox.app"; exit 1; }
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
           ( cd build && zip -qry TVBox-unsigned.ipa Payload )
