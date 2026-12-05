@@ -1,0 +1,55 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "可选：覆盖 Bundle Identifier，留空则用工程默认"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译（不签名）
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ -n "${BUNDLE_ID}" ]; then
+            EXTRA_ARGS+=("PRODUCT_BUNDLE_IDENTIFIER=${BUNDLE_ID}")
+          fi
+          xcodebuild -project tvbox.xcodeproj \
+            -target tvbox \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            SWIFT_VERSION=5.0 \
+            "${EXTRA_ARGS[@]}" \
+            build
+
+      - name: 打包成 ipa
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Release-iphoneos/TVBox.app"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          ( cd build && zip -qry TVBox-unsigned.ipa Payload )
+          ls -lh build/TVBox-unsigned.ipa
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: TVBox-unsigned-ipa
+          path: build/TVBox-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
