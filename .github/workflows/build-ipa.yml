@@ -8,6 +8,9 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -43,12 +46,11 @@ jobs:
           set -eo pipefail
           APP=$(find build/Products -maxdepth 3 -name "TVBox.app" -type d | head -1)
           echo "app 产物: $APP"
-          [ -d "$APP" ] || { echo "未找到 TVBox.app"; find build -maxdepth 4 -name "*.app"; exit 1; }
+          [ -d "$APP" ] || { echo "未找到 TVBox.app"; exit 1; }
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
           ( cd build && zip -qry TVBox-unsigned.ipa Payload )
           ls -lh build/TVBox-unsigned.ipa
-          unzip -l build/TVBox-unsigned.ipa | head -10
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
@@ -57,3 +59,56 @@ jobs:
           path: build/TVBox-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: 发布到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: build-${{ github.run_number }}
+          files: build/TVBox-unsigned.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 生成 LiveContainer 源并提交
+        run: |
+          set -eo pipefail
+          SIZE=$(stat -f%z build/TVBox-unsigned.ipa)
+          IPA_URL="https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/TVBox-unsigned.ipa"
+          TODAY=$(date +%Y-%m-%d)
+          cat > source.json <<EOF
+          {
+            "name": "TVBox Builds",
+            "identifier": "xyz.appinstall.nov.carbon.lam.source",
+            "apps": [
+              {
+                "name": "TVBox",
+                "bundleIdentifier": "xyz.appinstall.nov.carbon.lam",
+                "developerName": "Dreamccy",
+                "subtitle": "自建构建",
+                "localizedDescription": "GitHub Actions 构建的未签名版，供 LiveContainer 安装。",
+                "tintColor": "#4A90D9",
+                "version": "1.0.3",
+                "versionDate": "${TODAY}",
+                "versionDescription": "build ${{ github.run_number }}",
+                "downloadURL": "${IPA_URL}",
+                "size": ${SIZE},
+                "versions": [
+                  {
+                    "version": "1.0.3",
+                    "date": "${TODAY}",
+                    "downloadURL": "${IPA_URL}",
+                    "size": ${SIZE}
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          git commit -m "update source.json (build ${{ github.run_number }})" || echo "no change"
+          git push
+
+      - name: 完成提示
+        run: echo "源地址：https://cdn.jsdelivr.net/gh/${{ github.repository }}@main/source.json"
